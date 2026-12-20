@@ -1,7 +1,8 @@
-// Ember Coast — Beacon Run: dusk coastal tuning and the mission card.
+// Ember Coast — Beacon Run: tuning constants and the mission card.
 // Ten lighthouse beacons to thread before the light fails, crosswind
 // gusts off the sea, then a landing on the cliff-top strip.
 export const VIEW = { width: 1280, height: 800 };
+
 export const PLANE = {
   stallSpeed: 62,        // knots: below this the nose drops and lift fades
   cruiseSpeed: 148,
@@ -11,6 +12,7 @@ export const PLANE = {
   maxBank: 1.05,
   turnRate: 26,          // degrees of heading per second at full bank
 };
+
 export const MISSION = {
   rings: 10,
   fuelSeconds: 170,
@@ -18,6 +20,8 @@ export const MISSION = {
   runwayLength: 2600,
   gustStrength: 26,      // sea crosswind pushing the plane sideways
 };
+
+// Dusk over the coast: violet sky, ember horizon, teal water-meadows.
 export const PALETTE = {
   skyTop: '#241b4d', skyMid: '#7a3b69', skyLow: '#ff8c5a',
   sun: '#ffd9a0', farMountain: '#3d2c5e', nearMountain: '#2a1f47',
@@ -26,6 +30,7 @@ export const PALETTE = {
   fuselage: '#f2e3c6', wing: '#c8433c', trim: '#241b4d', glass: '#ffd9a0',
   hud: '#ffe9c4', hudDim: 'rgba(255,233,196,0.55)', warn: '#ff6b5e',
 };
+
 export const CONTROLS_TEXT = [
   'Arrows / WASD — pitch and bank      Mouse — steer toward pointer',
   'Shift / Ctrl — throttle up / down    Space — boost (burns fuel)',

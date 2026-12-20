@@ -1,5 +1,6 @@
 // Engine and event sounds, synthesized — no audio files to load.
-// A low sawtooth growl tracks throttle; chimes mark rings, a thud marks contact.
+// A low sawtooth growl tracks throttle; a bell marks each beacon lit,
+// a buzz a missed gate, a thud hard contact, a fanfare the landing.
 let ctx = null, engine = null, engineGain = null;
 
 export function startAudio() {
@@ -7,9 +8,11 @@ export function startAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     engine = ctx.createOscillator(); engine.type = 'sawtooth';
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 420;
     engineGain = ctx.createGain(); engineGain.gain.value = 0.0;
-    engine.connect(filter); filter.connect(engineGain); engineGain.connect(ctx.destination);
+    engine.connect(filter); filter.connect(engineGain);
+    engineGain.connect(ctx.destination);
     engine.start();
   } catch { ctx = null; }
 }
@@ -30,7 +33,13 @@ function blip(freq, dur, type, gain) {
   osc.start(); osc.stop(ctx.currentTime + dur);
 }
 
-export const ringChime = (centred) => { blip(centred ? 1320 : 990, 0.35, 'sine', 0.16); blip(centred ? 1980 : 1480, 0.3, 'sine', 0.1); };
+// Beacon bell: brighter and higher when flown dead centre.
+export const ringChime = (centred) => {
+  blip(centred ? 1320 : 990, 0.35, 'sine', 0.16);
+  blip(centred ? 1980 : 1480, 0.3, 'sine', 0.1);
+};
 export const missBuzz = () => blip(196, 0.4, 'square', 0.07);
 export const thud = () => blip(64, 0.5, 'sine', 0.3);
-export const fanfare = () => [523, 659, 784, 1047].forEach((n, i) => setTimeout(() => blip(n, 0.5, 'triangle', 0.16), i * 150));
+export const fanfare = () =>
+  [523, 659, 784, 1047].forEach((n, i) =>
+    setTimeout(() => blip(n, 0.5, 'triangle', 0.16), i * 150));

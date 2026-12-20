@@ -1,11 +1,15 @@
-// World model: deterministic terrain features, the ring course and the runway.
-// Everything is a pure function of distance flown, so a sortie replays identically.
+// World model: deterministic coastal terrain, the beacon course and
+// the cliff-top strip. Everything is a pure function of distance
+// flown, so a sortie replays identically every time.
 import { MISSION } from './config.js';
 
-function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function hash(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
-// The course: ten lighthouse beacons hug the coast, alternating over
-// water and cliff, flown low where the gusts bite, then the strip.
+// Ten lighthouse beacons hug the coast, alternating over water and
+// cliff, flown low where the gusts bite hardest, then the strip.
 export function buildCourse() {
   const rings = [];
   for (let i = 0; i < MISSION.rings; i++) {
@@ -19,7 +23,7 @@ export function buildCourse() {
   return { rings, runwayDist: 850 + MISSION.rings * 1020 + 1400 };
 }
 
-// Patchwork fields: a strip of ground is divided into parcels by a seeded hash.
+// Coastal parcels: teal water-meadows, sand spits, dark headlands.
 export function fieldColor(row, col) {
   const h = hash(row * 31 + col * 17);
   if (h < 0.34) return '#1f6f6b';
@@ -36,7 +40,7 @@ export function ridgeHeight(offset, seed) {
        + 30 * hash(Math.floor(offset / 90) + seed * 100);
 }
 
-// Trees, barns and windmills scattered beside the flight path.
+// Cottages, windmills and tree stands scattered beside the flight path.
 export function groundFeatures(dist, count) {
   const out = [];
   const start = Math.floor(dist / 220);
