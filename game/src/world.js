@@ -1,75 +1,106 @@
-// World model: deterministic coastal terrain, the beacon course and
-// the cliff-top strip. Everything is a pure function of distance
-// flown, so a sortie replays identically every time.
+// Ember Coast — Beacon Run: the course and the scenery generator.
+//
+// Everything here is deterministic: the same seed always grows the same
+// patchwork fields, cottages and clouds, so the coast looks identical on
+// every run and no assets need to be loaded. The hash is the classic
+// fract(sin(dot) * big) trick — cheap, stable, and good enough for fields.
+
 import { MISSION } from './config.js';
 
-function hash(n) {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
+const FIELD_COLOURS = ['#1f6f6b', '#2b8a7a', '#d9b36c', '#175e63', '#8a5a44'];
+const FEATURE_KINDS = ['trees', 'barn', 'windmill'];
+
+/** Deterministic pseudo-random number in [0, 1) from two integer seeds. */
+function hash01(a, b) {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+  return v - Math.floor(v);
 }
 
-// Ten lighthouse beacons hug the coast, alternating over water and
-// cliff, flown low where the gusts bite hardest, then the strip.
+/**
+ * Lay out the ten beacon rings down the coast and the runway beyond them.
+ * Rings swing left and right of the centreline and rise and fall, so the
+ * pilot is always correcting against the gusts; the last ring sits lower
+ * to set up the descent onto final approach.
+ */
 export function buildCourse() {
   const rings = [];
   for (let i = 0; i < MISSION.rings; i++) {
+    const last = i === MISSION.rings - 1;
     rings.push({
       dist: 850 + i * 1020,
       x: Math.sin(i * 1.7) * 330,
-      alt: 330 + Math.sin(i * 1.1) * 170 + (i === MISSION.rings - 1 ? -120 : 0),
+      alt: 330 + Math.sin(i * 1.1) * 170 - (last ? 120 : 0),
       taken: false,
+      missed: false,
     });
   }
-  return { rings, runwayDist: 850 + MISSION.rings * 1020 + 1400 };
+  return {
+    rings,
+    runwayDist: 850 + MISSION.rings * 1020 + 1400,
+  };
 }
 
-// Coastal parcels: teal water-meadows, sand spits, dark headlands.
+/** Colour of one patchwork field cell, from its grid coordinates. */
 export function fieldColor(row, col) {
-  const h = hash(row * 31 + col * 17);
-  if (h < 0.34) return '#1f6f6b';
-  if (h < 0.58) return '#2b8a7a';
-  if (h < 0.78) return '#d9b36c';
-  if (h < 0.92) return '#175e63';
-  return '#8a5a44';
+  const pick = Math.floor(hash01(row, col) * FIELD_COLOURS.length);
+  return FIELD_COLOURS[Math.min(pick, FIELD_COLOURS.length - 1)];
 }
 
-// Mountain silhouette height at a bearing offset, two ridges deep.
+/**
+ * Height of a mountain ridge at a given offset along it. Layered sines
+ * give a silhouette with broad shoulders and smaller crags; the seed
+ * shifts the phase so the far and near ridges never match.
+ */
 export function ridgeHeight(offset, seed) {
-  return 60 + 90 * Math.abs(Math.sin(offset * 0.011 + seed))
-       + 55 * Math.abs(Math.sin(offset * 0.027 + seed * 2.3))
-       + 30 * hash(Math.floor(offset / 90) + seed * 100);
+  const a = Math.sin(offset * 0.011 + seed * 17.3);
+  const b = Math.sin(offset * 0.027 + seed * 41.7);
+  const c = Math.sin(offset * 0.061 + seed * 9.1);
+  return 78 + a * 46 + b * 26 + c * 11;
 }
 
-// Cottages, windmills and tree stands scattered beside the flight path.
+/**
+ * Ground dressing ahead of the plane: tree clumps, barns and windmills
+ * scattered either side of the flight line. Features are anchored to
+ * fixed distance slots, so they stay put as the plane flies past instead
+ * of swimming around. `count` slots are returned starting near `dist`.
+ */
 export function groundFeatures(dist, count) {
-  const out = [];
-  const start = Math.floor(dist / 220);
+  const slotSize = 260;
+  const firstSlot = Math.floor(dist / slotSize);
+  const features = [];
   for (let i = 0; i < count; i++) {
-    const row = start + i;
-    const h = hash(row * 7.3);
-    if (h < 0.45) continue;
-    out.push({
-      dist: row * 220 + h * 140,
-      x: (hash(row * 3.1) - 0.5) * 1500 + (hash(row) > 0.5 ? 420 : -420),
-      kind: h > 0.9 ? 'windmill' : h > 0.72 ? 'barn' : 'trees',
-      size: 0.7 + hash(row * 5.7) * 0.9,
+    const slot = firstSlot + i;
+    const spread = hash01(slot, 7);
+    const side = hash01(slot, 13) < 0.5 ? -1 : 1;
+    // Keep the centreline clear so nothing sits on the runway strip.
+    const x = side * (150 + spread * 1150);
+    features.push({
+      dist: slot * slotSize + hash01(slot, 3) * 170,
+      x,
+      kind: FEATURE_KINDS[Math.floor(hash01(slot, 29) * FEATURE_KINDS.length) % FEATURE_KINDS.length],
+      size: 20 + hash01(slot, 43) * 26,
     });
   }
-  return out;
+  return features;
 }
 
-// Clouds drift at fixed altitudes; the plane can climb through the layer.
+/**
+ * A handful of dusk clouds drifting over the course ahead of `dist`.
+ * Each carries a puff radius so the renderer can draw it as a cluster
+ * of soft ellipses rather than one flat blob.
+ */
 export function clouds(dist) {
-  const out = [];
-  const start = Math.floor(dist / 700);
-  for (let i = 0; i < 7; i++) {
-    const row = start + i;
-    out.push({
-      dist: row * 700 + hash(row * 1.7) * 420,
-      x: (hash(row * 2.9) - 0.5) * 1700,
-      alt: 760 + hash(row * 4.3) * 420,
-      puff: 60 + hash(row * 6.1) * 90,
+  const slotSize = 780;
+  const firstSlot = Math.floor(dist / slotSize);
+  const list = [];
+  for (let i = 0; i < 9; i++) {
+    const slot = firstSlot + i;
+    list.push({
+      dist: slot * slotSize + hash01(slot, 53) * 520,
+      x: (hash01(slot, 59) - 0.5) * 2800,
+      alt: 640 + hash01(slot, 61) * 430,
+      puff: 46 + hash01(slot, 67) * 72,
     });
   }
-  return out;
+  return list;
 }
